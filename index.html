@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thunder Operating System</title>
+    <style>
+        /* ============================================================
+           ГЛОБАЛЬНЫЕ СТИЛИ
+           ============================================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;400;600&display=swap');
+
+        :root {
+            --neon: #7c5cff;
+            --neon-glow: rgba(124, 92, 255, 0.35);
+            --bg: #08080e;
+            --card-bg: rgba(16, 14, 34, 0.7);
+            --text: #e8e4f0;
+            --muted: #9890b0;
+            --border: rgba(124, 92, 255, 0.12);
+        }
+
+        html, body {
+            height: 100%;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        /* ============================================================
+           ЗАГРУЗОЧНЫЙ ЭКРАН (BOOTSCREEN)
+           ============================================================ */
+        #bootscreen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg);
+            color: #fff;
+            font-family: 'Orbitron', monospace;
+            transition: opacity 1.2s ease;
+            pointer-events: none;
+        }
+
+        #bootscreen.hidden {
+            opacity: 0;
+        }
+
+        #bootscreen .logo-boot {
+            font-size: 4.5rem;
+            font-weight: 700;
+            letter-spacing: 8px;
+            background: linear-gradient(135deg, #b8a5ff, #6a4cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            opacity: 0;
+            animation: bootFadeIn 2.2s ease forwards;
+            text-shadow: 0 0 60px var(--neon-glow);
+        }
+
+        #bootscreen .sub-boot {
+            font-size: 0.95rem;
+            color: var(--muted);
+            letter-spacing: 6px;
+            margin-top: 12px;
+            opacity: 0;
+            animation: bootFadeIn 2.2s ease 0.6s forwards;
+            font-family: 'Inter', sans-serif;
+        }
+
+        #bootscreen .loader {
+            margin-top: 40px;
+            width: 200px;
+            height: 2px;
+            background: rgba(124, 92, 255, 0.15);
+            border-radius: 4px;
+            overflow: hidden;
+            opacity: 0;
+            animation: bootFadeIn 1s ease 1.2s forwards;
+        }
+
+        #bootscreen .loader::after {
+            content: '';
+            display: block;
+            width: 40%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--neon), transparent);
+            animation: bootLoad 1.8s ease 1.4s forwards;
+            border-radius: 4px;
+        }
+
+        @keyframes bootFadeIn {
+            0% { opacity: 0; transform: scale(0.96); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes bootLoad {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(350%); }
+        }
+
+        /* ============================================================
+           ОСНОВНОЙ КОНТЕЙНЕР (СЛАЙДЫ)
+           ============================================================ */
+        .slides-wrapper {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .slides-track {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+        }
+
+        .slide {
+            min-width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 60px;
+            position: relative;
+            overflow-y: auto;
+        }
+
+        /* ============================================================
+           ПАРЯЩИЕ ВИДЖЕТЫ (FLOATING WIDGETS)
+           ============================================================ */
+        .float-widget {
+            position: absolute;
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 18px 26px;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
+            pointer-events: none;
+            animation: floatAnim 6s ease-in-out infinite alternate;
+            will-change: transform;
+        }
+
+        .float-widget:nth-child(1) { top: 8%; left: 5%; animation-delay: 0s; }
+        .float-widget:nth-child(2) { bottom: 12%; right: 6%; animation-delay: 1.2s; }
+        .float-widget:nth-child(3) { top: 20%; right: 8%; animation-delay: 2.5s; }
+        .float-widget:nth-child(4) { bottom: 20%; left: 7%; animation-delay: 0.7s; }
+
+        @keyframes floatAnim {
+            0% { transform: translateY(0px) rotate(0deg); }
+            100% { transform: translateY(-18px) rotate(0.8deg); }
+        }
+
+        .float-widget .label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--neon);
+            opacity: 0.7;
+        }
+
+        .float-widget .value {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #fff;
+            margin-top: 4px;
+        }
+
+        .float-widget .label[data-i18n],
+        .float-widget .value[data-i18n] {
+            transition: opacity 0.2s ease;
+        }
+
+        /* ============================================================
+           НАВИГАЦИЯ (КНОПКИ СЛАЙДОВ)
+           ============================================================ */
+        .nav-controls {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 16px;
+            z-index: 100;
+            background: rgba(8, 8, 14, 0.6);
+            backdrop-filter: blur(12px);
+            padding: 10px 20px;
+            border-radius: 60px;
+            border: 1px solid var(--border);
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-size: 1.2rem;
+            padding: 6px 16px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+            font-weight: 400;
+            letter-spacing: 0.5px;
+        }
+
+        .nav-btn:hover {
+            color: #fff;
+            background: rgba(124, 92, 255, 0.1);
+        }
+
+        .nav-btn.active {
+            color: #fff;
+            background: rgba(124, 92, 255, 0.2);
+            box-shadow: 0 0 30px rgba(124, 92, 255, 0.1);
+        }
+
+        /* ============================================================
+           СОДЕРЖАНИЕ СЛАЙДОВ
+           ============================================================ */
+        .slide-content {
+            max-width: 900px;
+            width: 100%;
+            text-align: center;
+            z-index: 10;
+            position: relative;
+        }
+
+        .slide-content h2 {
+            font-size: 3rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, #d4ccff, #8a6eff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .slide-content p {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: #c8c0d8;
+            max-width: 700px;
+            margin: 0 auto 28px;
+        }
+
+        .lang-switcher {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+        }
+
+        .lang-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 8px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .lang-btn:hover {
+            border-color: var(--neon);
+            color: #fff;
+        }
+
+        .lang-btn.active-lang {
+            background: rgba(124, 92, 255, 0.15);
+            border-color: var(--neon);
+            color: #fff;
+            box-shadow: 0 0 20px rgba(124, 92, 255, 0.1);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 34px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            background: transparent;
+            color: #e0e0e0;
+            border: 1px solid var(--border);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #6a4cff, #4a2bb0);
+            color: white;
+            border: none;
+            box-shadow: 0 0 30px rgba(106, 76, 255, 0.25);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 50px rgba(106, 76, 255, 0.4);
+        }
+
+        .btn-outline:hover {
+            background: rgba(124, 92, 255, 0.08);
+            border-color: var(--neon);
+            transform: translateY(-3px);
+        }
+
+        .btn-github {
+            background: #1a1a28;
+            border-color: #3a3a50;
+        }
+
+        .btn-github:hover {
+            background: #2a2a3a;
+            border-color: #6a6a8a;
+            transform: translateY(-3px);
+        }
+
+        /* Технические детали */
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin: 24px 0 20px;
+            width: 100%;
+            text-align: left;
+        }
+
+        .tech-item {
+            background: var(--card-bg);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 20px;
+            transition: all 0.3s ease;
+        }
+
+        .tech-item:hover {
+            border-color: rgba(124, 92, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .tech-item .tag {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--neon);
+            opacity: 0.6;
+        }
+
+        .tech-item .desc {
+            font-size: 0.95rem;
+            color: #d4ccff;
+            margin-top: 4px;
+        }
+
+        .tech-item .tag[data-i18n],
+        .tech-item .desc[data-i18n] {
+            transition: opacity 0.2s ease;
+        }
+
+        /* Игры */
+        .games-mini {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            margin: 24px 0 12px;
+            width: 100%;
+        }
+
+        .game-badge {
+            background: var(--card-bg);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 14px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .game-badge:hover {
+            border-color: rgba(124, 92, 255, 0.3);
+            transform: translateY(-4px);
+        }
+
+        .game-badge .emoji {
+            font-size: 2.2rem;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .game-badge .name {
+            font-weight: 600;
+            color: #d4ccff;
+            font-size: 0.95rem;
+        }
+
+        .game-badge .desc {
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .game-badge .name[data-i18n],
+        .game-badge .desc[data-i18n] {
+            transition: opacity 0.2s ease;
+        }
+
+        /* Подвал */
+        .slide-footer {
+            margin-top: 32px;
+            font-size: 0.8rem;
+            color: var(--muted);
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .slide-footer a {
+            color: #8a7ab0;
+            text-decoration: none;
+            border-bottom: 1px dashed var(--border);
+            transition: color 0.2s;
+        }
+
+        .slide-footer a:hover {
+            color: #b8a5ff;
+        }
+
+        .slide-footer span[data-i18n] {
+            transition: opacity 0.2s ease;
+        }
+
+        /* ============================================================
+           ТЕТРИС (ПАСХАЛКА)
+           ============================================================ */
+        #tetris-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9998;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.92);
+            backdrop-filter: blur(8px);
+            font-family: 'Courier New', monospace;
+        }
+
+        #tetris-overlay.active {
+            display: flex;
+        }
+
+        #tetris-overlay canvas {
+            border: 2px solid var(--neon);
+            border-radius: 12px;
+            box-shadow: 0 0 60px rgba(124, 92, 255, 0.2);
+            image-rendering: pixelated;
+        }
+
+        #tetris-overlay .tetris-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 2rem;
+            color: var(--neon);
+            text-shadow: 0 0 40px var(--neon-glow);
+            margin-bottom: 20px;
+            letter-spacing: 8px;
+        }
+
+        #tetris-overlay .tetris-info {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-top: 16px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        #tetris-overlay .tetris-info span {
+            color: #fff;
+        }
+
+        #tetris-overlay .tetris-close {
+            position: absolute;
+            top: 30px;
+            right: 40px;
+            color: var(--muted);
+            font-size: 1.5rem;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: color 0.3s ease;
+            background: none;
+            border: none;
+        }
+
+        #tetris-overlay .tetris-close:hover {
+            color: #fff;
+        }
+
+        /* ============================================================
+           АДАПТИВНОСТЬ
+           ============================================================ */
+        @media (max-width: 768px) {
+            .slide { padding: 30px 24px; }
+            .slide-content h2 { font-size: 2.2rem; }
+            .slide-content p { font-size: 1rem; }
+            .nav-controls { bottom: 20px; padding: 8px 14px; gap: 6px; }
+            .nav-btn { font-size: 0.9rem; padding: 4px 12px; }
+            .float-widget { display: none; }
+            #bootscreen .logo-boot { font-size: 2.8rem; letter-spacing: 4px; }
+            .btn { padding: 12px 22px; font-size: 0.85rem; width: 100%; justify-content: center; }
+            .btn-group { flex-direction: column; align-items: center; }
+            .tech-grid { grid-template-columns: 1fr 1fr; }
+            .games-mini { grid-template-columns: 1fr 1fr; }
+            #tetris-overlay canvas { width: 90vw; height: auto; }
+            #tetris-overlay .tetris-title { font-size: 1.4rem; }
+            #tetris-overlay .tetris-close { top: 16px; right: 20px; font-size: 1.2rem; }
+        }
+
+        @media (max-width: 480px) {
+            .tech-grid { grid-template-columns: 1fr; }
+            .games-mini { grid-template-columns: 1fr; }
+            .lang-switcher { gap: 6px; }
+            .lang-btn { padding: 6px 14px; font-size: 0.75rem; }
+        }
+
+        .slide::-webkit-scrollbar { width: 4px; }
+        .slide::-webkit-scrollbar-track { background: transparent; }
+        .slide::-webkit-scrollbar-thumb { background: var(--neon); border-radius: 10px; }
+
+        /* Скрываем скролл у тетриса */
+        #tetris-overlay::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- ============================================================
+    ЗАГРУЗОЧНЫЙ ЭКРАН
+    ============================================================ -->
+    <div id="bootscreen">
+        <div class="logo-boot">THUNDER OS</div>
+        <div class="sub-boot">⚡ MONOLITHIC KERNEL v0.03</div>
+        <div class="loader"></div>
+    </div>
+
+    <!-- ============================================================
+    ТЕТРИС (ПАСХАЛКА)
+    ============================================================ -->
+    <div id="tetris-overlay">
+        <button class="tetris-close" id="tetrisClose">✕</button>
+        <div class="tetris-title">TETRIS</div>
+        <canvas id="tetrisCanvas" width="300" height="600"></canvas>
+        <div class="tetris-info">
+            Счёт: <span id="tetrisScore">0</span> &nbsp;|&nbsp; Уровень: <span id="tetrisLevel">0</span> &nbsp;|&nbsp; Линии: <span id="tetrisLines">0</span>
+        </div>
+        <div class="tetris-info" style="margin-top:8px; font-size:0.75rem; color:#555;">
+            ← → / A D — движение &nbsp;·&nbsp; ↑ / W — поворот &nbsp;·&nbsp; ↓ / S — ускорение &nbsp;·&nbsp; Пробел — дроп
+        </div>
+    </div>
+
+    <!-- ============================================================
+    СЛАЙДЫ
+    ============================================================ -->
+    <div class="slides-wrapper">
+        <div class="slides-track" id="slidesTrack">
+
+            <!-- ===== СЛАЙД 1: ГЛАВНЫЙ ===== -->
+            <section class="slide" data-slide="0">
+                <div class="float-widget"><div class="label" data-i18n="widget_arch">Архитектура</div><div class="value">x86_64</div></div>
+                <div class="float-widget"><div class="label" data-i18n="widget_kernel">Тип ядра</div><div class="value" data-i18n="widget_kernel_val">Монолитное</div></div>
+                <div class="float-widget"><div class="label" data-i18n="widget_security">Безопасность</div><div class="value">SMEP/SMAP</div></div>
+                <div class="float-widget"><div class="label" data-i18n="widget_version">Версия</div><div class="value">0.03</div></div>
+
+                <div class="slide-content">
+                    <div class="lang-switcher">
+                        <button class="lang-btn active-lang" data-lang="ru">РУС</button>
+                        <button class="lang-btn" data-lang="en">ENG</button>
+                        <button class="lang-btn" data-lang="es">ESP</button>
+                    </div>
+
+                    <h2 data-i18n="title">Thunder Operating System</h2>
+                    <p data-i18n="desc">x86_64 ОС с монолитным ядром, написанная на C и Assembly. Включает собственную реализацию VFS, сетевого стека и драйверов.</p>
+
+                    <div class="btn-group">
+                        <a href="https://github.com/dev2012-low/TOS" target="_blank" class="btn btn-github">
+                            <span>🐙</span> <span data-i18n="github">GitHub</span>
+                        </a>
+                        <a href="https://github.com/dev2012-low/TOS/blob/main/TOS.iso?raw=true" target="_blank" class="btn btn-primary">
+                            <span>⬇️</span> <span data-i18n="download">Скачать ISO</span>
+                        </a>
+                    </div>
+
+                    <div class="tech-grid">
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_fs">Файловые системы</div>
+                            <div class="desc">FAT32, exFAT (VFS)</div>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_net">Сетевой стек</div>
+                            <div class="desc">TCP/IP + DHCP + DNS</div>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_crypto">Криптография</div>
+                            <div class="desc">SHA-256 / ChaCha20</div>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_drivers">Драйверы</div>
+                            <div class="desc">PATA/SATA/NVMe/USB</div>
+                        </div>
+                    </div>
+
+                    <div class="games-mini">
+                        <div class="game-badge">
+                            <span class="emoji">🐍</span>
+                            <div class="name" data-i18n="snake">Snake</div>
+                            <div class="desc" data-i18n="snake_desc">Встроенная игра</div>
+                        </div>
+                        <div class="game-badge">
+                            <span class="emoji">🧱</span>
+                            <div class="name" data-i18n="breakout">Breakout</div>
+                            <div class="desc" data-i18n="breakout_desc">Встроенная игра</div>
+                        </div>
+                    </div>
+
+                    <div class="slide-footer">
+                        <span>© 2026 Thunder OS</span>
+                        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" data-i18n="license">GNU GPLv3</a>
+                        <span data-i18n="version">v0.03</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== СЛАЙД 2: ТЕХНИЧЕСКИЕ ДЕТАЛИ ===== -->
+            <section class="slide" data-slide="1">
+                <div class="float-widget"><div class="label" data-i18n="widget_boot">Загрузчик</div><div class="value">Multiboot2</div></div>
+                <div class="float-widget"><div class="label">ACPI</div><div class="value">RSDP/XSDT</div></div>
+
+                <div class="slide-content">
+                    <h2 data-i18n="about_title">Архитектура системы</h2>
+                    <p data-i18n="about_text">Монолитное ядро с поддержкой SMP, ACPI, PCIe и полным стеком TCP/IP. Реализована безопасная аутентификация с солью (SHA-256), защита стека и целостность ядра.</p>
+
+                    <div class="tech-grid">
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_memory">Память</div>
+                            <div class="desc">PMM + куча с канарейками</div>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_apic">APIC</div>
+                            <div class="desc">xAPIC / x2APIC</div>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_sched">Диспетчер задач</div>
+                            <div class="desc" data-i18n="tech_sched_val">Приоритетное планирование</div>
+                        </div>
+                        <div class="tech-item">
+                            <div class="tag" data-i18n="tech_syscalls">Системные вызовы</div>
+                            <div class="desc">35+ syscalls</div>
+                        </div>
+                    </div>
+
+                    <div class="btn-group">
+                        <a href="https://github.com/dev2012-low/TOS" target="_blank" class="btn btn-outline">
+                            <span>📖</span> <span data-i18n="read_more">Документация</span>
+                        </a>
+                    </div>
+
+                    <div class="slide-footer">
+                        <span data-i18n="built">Сборка: GNU Make + LTO</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== СЛАЙД 3: ЛИЦЕНЗИЯ ===== -->
+            <section class="slide" data-slide="2">
+                <div class="float-widget"><div class="label" data-i18n="widget_license">Лицензия</div><div class="value">GPLv3</div></div>
+                <div class="float-widget"><div class="label" data-i18n="widget_year">Год</div><div class="value">2026</div></div>
+
+                <div class="slide-content">
+                    <h2 data-i18n="license_title">GNU General Public License v2</h2>
+                    <p data-i18n="license_text">Thunder OS — свободное программное обеспечение. Распространяется и изменяется в соответствии с условиями GPLv2.</p>
+
+                    <div class="btn-group">
+                        <a href="https://www.gnu.org/licenses/gpl-2.0.html" target="_blank" class="btn btn-primary">
+                            <span>📜</span> <span data-i18n="read_license">Текст лицензии</span>
+                        </a>
+                    </div>
+
+                    <div class="slide-footer">
+                        <span data-i18n="freedom">Свобода, Сообщество, Открытость</span>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- ============================================================
+    НАВИГАЦИЯ
+    ============================================================ -->
+    <div class="nav-controls" id="navControls">
+        <button class="nav-btn active" data-slide="0">01</button>
+        <button class="nav-btn" data-slide="1">02</button>
+        <button class="nav-btn" data-slide="2">03</button>
+    </div>
+
+    <!-- ============================================================
+    JAVASCRIPT
+    ============================================================ -->
+    <script>
+        (function() {
+            'use strict';
+
+            // ============================================================
+            // 1. МУЛЬТИЯЗЫЧНОСТЬ
+            // ============================================================
+            const i18n = {
+                ru: {
+                    title: 'Thunder Operating System',
+                    desc: 'x86_64 ОС с монолитным ядром, написанная на C и Assembly. Включает собственную реализацию VFS, сетевого стека и драйверов.',
+                    github: 'GitHub',
+                    download: 'Скачать ISO',
+                    snake: 'Snake',
+                    snake_desc: 'Встроенная игра',
+                    breakout: 'Breakout',
+                    breakout_desc: 'Встроенная игра',
+                    license: 'GNU GPLv2',
+                    version: 'v0.03',
+                    about_title: 'Архитектура системы',
+                    about_text: 'Монолитное ядро с поддержкой SMP, ACPI, PCIe и полным стеком TCP/IP. Реализована безопасная аутентификация с солью (SHA-256), защита стека и целостность ядра.',
+                    read_more: 'Документация',
+                    built: 'Сборка: GNU Make + LTO',
+                    license_title: 'GNU General Public License v2',
+                    license_text: 'Thunder OS — свободное программное обеспечение. Распространяется и изменяется в соответствии с условиями GPLv2.',
+                    read_license: 'Текст лицензии',
+                    freedom: 'Свобода, Сообщество, Открытость',
+                    widget_arch: 'Архитектура',
+                    widget_kernel: 'Тип ядра',
+                    widget_kernel_val: 'Монолитное',
+                    widget_security: 'Безопасность',
+                    widget_version: 'Версия',
+                    widget_boot: 'Загрузчик',
+                    widget_license: 'Лицензия',
+                    widget_year: 'Год',
+                    tech_fs: 'Файловые системы',
+                    tech_net: 'Сетевой стек',
+                    tech_crypto: 'Криптография',
+                    tech_drivers: 'Драйверы',
+                    tech_memory: 'Память',
+                    tech_apic: 'APIC',
+                    tech_sched: 'Диспетчер задач',
+                    tech_sched_val: 'Приоритетное планирование',
+                    tech_syscalls: 'Системные вызовы'
+                },
+                en: {
+                    title: 'Thunder Operating System',
+                    desc: 'x86_64 OS with monolithic kernel written in C and Assembly. Includes custom VFS, network stack and drivers.',
+                    github: 'GitHub',
+                    download: 'Download ISO',
+                    snake: 'Snake',
+                    snake_desc: 'Built-in game',
+                    breakout: 'Breakout',
+                    breakout_desc: 'Built-in game',
+                    license: 'GNU GPLv2',
+                    version: 'v0.03',
+                    about_title: 'System architecture',
+                    about_text: 'Monolithic kernel with SMP, ACPI, PCIe and full TCP/IP stack. Includes salted SHA-256 authentication, stack protection and kernel integrity checks.',
+                    read_more: 'Documentation',
+                    built: 'Build: GNU Make + LTO',
+                    license_title: 'GNU General Public License v2',
+                    license_text: 'Thunder OS is free software. Distributed and modified under the terms of the GPLv2.',
+                    read_license: 'Read the license',
+                    freedom: 'Freedom, Community, Openness',
+                    widget_arch: 'Architecture',
+                    widget_kernel: 'Kernel type',
+                    widget_kernel_val: 'Monolithic',
+                    widget_security: 'Security',
+                    widget_version: 'Version',
+                    widget_boot: 'Bootloader',
+                    widget_license: 'License',
+                    widget_year: 'Year',
+                    tech_fs: 'Filesystems',
+                    tech_net: 'Network stack',
+                    tech_crypto: 'Cryptography',
+                    tech_drivers: 'Drivers',
+                    tech_memory: 'Memory',
+                    tech_apic: 'APIC',
+                    tech_sched: 'Scheduler',
+                    tech_sched_val: 'Priority scheduling',
+                    tech_syscalls: 'Syscalls'
+                },
+                es: {
+                    title: 'Thunder Operating System',
+                    desc: 'SO x86_64 con núcleo monolítico escrito en C y Assembly. Incluye implementación propia de VFS, pila de red y controladores.',
+                    github: 'GitHub',
+                    download: 'Descargar ISO',
+                    snake: 'Snake',
+                    snake_desc: 'Juego integrado',
+                    breakout: 'Breakout',
+                    breakout_desc: 'Juego integrado',
+                    license: 'GNU GPLv2',
+                    version: 'v0.03',
+                    about_title: 'Arquitectura del sistema',
+                    about_text: 'Núcleo monolítico con soporte SMP, ACPI, PCIe y pila TCP/IP completa. Incluye autenticación segura con sal (SHA-256), protección de pila e integridad del núcleo.',
+                    read_more: 'Documentación',
+                    built: 'Compilación: GNU Make + LTO',
+                    license_title: 'GNU General Public License v2',
+                    license_text: 'Thunder OS es software libre. Se distribuye y modifica bajo los términos de la GPLv2.',
+                    read_license: 'Leer la licencia',
+                    freedom: 'Libertad, Comunidad, Apertura',
+                    widget_arch: 'Arquitectura',
+                    widget_kernel: 'Tipo de núcleo',
+                    widget_kernel_val: 'Monolítico',
+                    widget_security: 'Seguridad',
+                    widget_version: 'Versión',
+                    widget_boot: 'Cargador',
+                    widget_license: 'Licencia',
+                    widget_year: 'Año',
+                    tech_fs: 'Sistemas de archivos',
+                    tech_net: 'Pila de red',
+                    tech_crypto: 'Criptografía',
+                    tech_drivers: 'Controladores',
+                    tech_memory: 'Memoria',
+                    tech_apic: 'APIC',
+                    tech_sched: 'Planificador',
+                    tech_sched_val: 'Planificación prioritaria',
+                    tech_syscalls: 'Llamadas al sistema'
+                }
+            };
+
+            // ============================================================
+            // 2. ТЕТРИС
+            // ============================================================
+            const Tetris = (function() {
+                const COLS = 10;
+                const ROWS = 20;
+                const BLOCK_SIZE = 30;
+
+                const SHAPES = [
+                    [[1,1,1,1]],
+                    [[1,1],[1,1]],
+                    [[0,1,0],[1,1,1]],
+                    [[1,0,0],[1,1,1]],
+                    [[0,0,1],[1,1,1]],
+                    [[0,1,1],[1,1,0]],
+                    [[1,1,0],[0,1,1]]
+                ];
+
+                const COLORS = [
+                    '#00f0f0', '#f0f000', '#a000f0', '#0000f0',
+                    '#f0a000', '#00f000', '#f00000'
+                ];
+
+                let canvas, ctx;
+                let board = [];
+                let currentPiece = null;
+                let score = 0;
+                let level = 0;
+                let lines = 0;
+                let gameOver = false;
+                let dropInterval = 500;
+                let lastDrop = 0;
+                let animationId = null;
+
+                function createBoard() {
+                    board = [];
+                    for (let r = 0; r < ROWS; r++) {
+                        board.push(new Array(COLS).fill(0));
+                    }
+                }
+
+                function randomPiece() {
+                    const type = Math.floor(Math.random() * SHAPES.length);
+                    const shape = SHAPES[type].map(row => [...row]);
+                    return {
+                        shape: shape,
+                        type: type,
+                        x: Math.floor((COLS - shape[0].length) / 2),
+                        y: 0
+                    };
+                }
+
+                function isValid(shape, offX, offY) {
+                    for (let r = 0; r < shape.length; r++) {
+                        for (let c = 0; c < shape[r].length; c++) {
+                            if (!shape[r][c]) continue;
+                            const newX = offX + c;
+                            const newY = offY + r;
+                            if (newX < 0 || newX >= COLS || newY >= ROWS) return false;
+                            if (newY < 0) continue;
+                            if (board[newY][newX]) return false;
+                        }
+                    }
+                    return true;
+                }
+
+                function lockPiece() {
+                    const p = currentPiece;
+                    for (let r = 0; r < p.shape.length; r++) {
+                        for (let c = 0; c < p.shape[r].length; c++) {
+                            if (!p.shape[r][c]) continue;
+                            const y = p.y + r;
+                            const x = p.x + c;
+                            if (y < 0) {
+                                gameOver = true;
+                                return;
+                            }
+                            board[y][x] = p.type + 1;
+                        }
+                    }
+                    clearLines();
+                    currentPiece = randomPiece();
+                    if (!isValid(currentPiece.shape, currentPiece.x, currentPiece.y)) {
+                        gameOver = true;
+                    }
+                }
+
+                function clearLines() {
+                    let cleared = 0;
+                    for (let r = ROWS - 1; r >= 0; ) {
+                        let full = true;
+                        for (let c = 0; c < COLS; c++) {
+                            if (!board[r][c]) { full = false; break; }
+                        }
+                        if (full) {
+                            board.splice(r, 1);
+                            board.unshift(new Array(COLS).fill(0));
+                            cleared++;
+                        } else {
+                            r--;
+                        }
+                    }
+                    if (cleared > 0) {
+                        lines += cleared;
+                        const lineScores = [0, 100, 300, 500, 800];
+                        score += lineScores[Math.min(cleared, 4)] * (level + 1);
+                        level = Math.floor(lines / 10);
+                        dropInterval = Math.max(100, 500 - level * 30);
+                        updateUI();
+                    }
+                }
+
+                function updateUI() {
+                    document.getElementById('tetrisScore').textContent = score;
+                    document.getElementById('tetrisLevel').textContent = level;
+                    document.getElementById('tetrisLines').textContent = lines;
+                }
+
+                function draw() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    // Board
+                    for (let r = 0; r < ROWS; r++) {
+                        for (let c = 0; c < COLS; c++) {
+                            const val = board[r][c];
+                            if (val) {
+                                ctx.fillStyle = COLORS[val - 1];
+                                ctx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE-1, BLOCK_SIZE-1);
+                                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                                ctx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE-1, 3);
+                            } else {
+                                ctx.fillStyle = 'rgba(255,255,255,0.03)';
+                                ctx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE-1, BLOCK_SIZE-1);
+                            }
+                        }
+                    }
+
+                    // Current piece
+                    if (currentPiece && !gameOver) {
+                        const p = currentPiece;
+                        for (let r = 0; r < p.shape.length; r++) {
+                            for (let c = 0; c < p.shape[r].length; c++) {
+                                if (!p.shape[r][c]) continue;
+                                const x = (p.x + c) * BLOCK_SIZE;
+                                const y = (p.y + r) * BLOCK_SIZE;
+                                ctx.fillStyle = COLORS[p.type];
+                                ctx.fillRect(x, y, BLOCK_SIZE-1, BLOCK_SIZE-1);
+                                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                                ctx.fillRect(x, y, BLOCK_SIZE-1, 3);
+                            }
+                        }
+                    }
+
+                    // Grid lines (subtle)
+                    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+                    ctx.lineWidth = 0.5;
+                    for (let r = 0; r <= ROWS; r++) {
+                        ctx.beginPath();
+                        ctx.moveTo(0, r * BLOCK_SIZE);
+                        ctx.lineTo(canvas.width, r * BLOCK_SIZE);
+                        ctx.stroke();
+                    }
+                    for (let c = 0; c <= COLS; c++) {
+                        ctx.beginPath();
+                        ctx.moveTo(c * BLOCK_SIZE, 0);
+                        ctx.lineTo(c * BLOCK_SIZE, canvas.height);
+                        ctx.stroke();
+                    }
+
+                    // Game Over
+                    if (gameOver) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                        ctx.fillRect(0, canvas.height/2 - 40, canvas.width, 80);
+                        ctx.fillStyle = '#ff4444';
+                        ctx.font = 'bold 32px "Courier New", monospace';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2 + 12);
+                    }
+                }
+
+                function drop() {
+                    if (!currentPiece || gameOver) return;
+                    if (isValid(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+                        currentPiece.y++;
+                    } else {
+                        lockPiece();
+                    }
+                    draw();
+                }
+
+                function hardDrop() {
+                    if (!currentPiece || gameOver) return;
+                    while (isValid(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+                        currentPiece.y++;
+                    }
+                    lockPiece();
+                    draw();
+                    updateUI();
+                }
+
+                function move(dx) {
+                    if (!currentPiece || gameOver) return;
+                    if (isValid(currentPiece.shape, currentPiece.x + dx, currentPiece.y)) {
+                        currentPiece.x += dx;
+                        draw();
+                    }
+                }
+
+                function rotate() {
+                    if (!currentPiece || gameOver) return;
+                    const shape = currentPiece.shape;
+                    const rotated = shape[0].map((_, idx) => shape.map(row => row[idx]).reverse());
+                    if (isValid(rotated, currentPiece.x, currentPiece.y)) {
+                        currentPiece.shape = rotated;
+                        draw();
+                    }
+                }
+
+                function reset() {
+                    createBoard();
+                    currentPiece = randomPiece();
+                    score = 0;
+                    level = 0;
+                    lines = 0;
+                    gameOver = false;
+                    dropInterval = 500;
+                    lastDrop = performance.now();
+                    updateUI();
+                    draw();
+                }
+
+                function gameLoop(timestamp) {
+                    if (!document.getElementById('tetris-overlay').classList.contains('active')) {
+                        animationId = null;
+                        return;
+                    }
+                    if (!gameOver && currentPiece) {
+                        if (timestamp - lastDrop > dropInterval) {
+                            if (isValid(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+                                currentPiece.y++;
+                            } else {
+                                lockPiece();
+                                updateUI();
+                            }
+                            lastDrop = timestamp;
+                            draw();
+                        }
+                    }
+                    animationId = requestAnimationFrame(gameLoop);
+                }
+
+                function start() {
+                    canvas = document.getElementById('tetrisCanvas');
+                    ctx = canvas.getContext('2d');
+                    reset();
+                    lastDrop = performance.now();
+                    if (animationId) cancelAnimationFrame(animationId);
+                    animationId = requestAnimationFrame(gameLoop);
+                }
+
+                function stop() {
+                    if (animationId) {
+                        cancelAnimationFrame(animationId);
+                        animationId = null;
+                    }
+                }
+
+                return {
+                    start: start,
+                    stop: stop,
+                    reset: reset,
+                    drop: drop,
+                    hardDrop: hardDrop,
+                    move: move,
+                    rotate: rotate,
+                    get gameOver() { return gameOver; }
+                };
+            })();
+
+            // ============================================================
+            // 3. УПРАВЛЕНИЕ САЙТОМ
+            // ============================================================
+            let currentLang = 'ru';
+            let currentSlide = 0;
+            const totalSlides = 3;
+
+            const track = document.getElementById('slidesTrack');
+            const navBtns = document.querySelectorAll('.nav-btn');
+            const langBtns = document.querySelectorAll('.lang-btn');
+            const bootscreen = document.getElementById('bootscreen');
+            const tetrisOverlay = document.getElementById('tetris-overlay');
+
+            // --- Bootscreen ---
+            setTimeout(() => {
+                bootscreen.classList.add('hidden');
+                setTimeout(() => {
+                    bootscreen.style.display = 'none';
+                }, 1200);
+            }, 3200);
+
+            // --- Слайды ---
+            function goToSlide(index) {
+                if (index < 0) index = 0;
+                if (index >= totalSlides) index = totalSlides - 1;
+                currentSlide = index;
+                track.style.transform = `translateX(-${index * 100}%)`;
+                navBtns.forEach((btn, i) => {
+                    btn.classList.toggle('active', i === index);
+                });
+            }
+
+            navBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    goToSlide(parseInt(this.dataset.slide));
+                });
+            });
+
+            // --- Язык ---
+            function setLanguage(lang) {
+                currentLang = lang;
+                langBtns.forEach(btn => {
+                    btn.classList.toggle('active-lang', btn.dataset.lang === lang);
+                });
+
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.dataset.i18n;
+                    if (i18n[lang] && i18n[lang][key] !== undefined) {
+                        el.textContent = i18n[lang][key];
+                    }
+                });
+            }
+
+            langBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    setLanguage(this.dataset.lang);
+                });
+            });
+
+            // --- Клавиатура ---
+            document.addEventListener('keydown', (e) => {
+                // Стрелки для слайдов (только если тетрис не активен)
+                if (!tetrisOverlay.classList.contains('active')) {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        goToSlide(currentSlide + 1);
+                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        goToSlide(currentSlide - 1);
+                    }
+                }
+
+                // Пасхалка: T O S (регистр не важен, игнорируем модификаторы)
+                if (tetrisOverlay.classList.contains('active')) return;
+
+                if (!window._tosSeq) window._tosSeq = [];
+                const key = e.key.toLowerCase();
+                if (key === 't' || key === 'o' || key === 's') {
+                    window._tosSeq.push(key);
+                    if (window._tosSeq.length > 3) window._tosSeq.shift();
+                    if (window._tosSeq.join('') === 'tos') {
+                        window._tosSeq = [];
+                        tetrisOverlay.classList.add('active');
+                        Tetris.start();
+                        e.preventDefault();
+                    }
+                }
+            });
+
+            // --- Свайп для мобильных ---
+            let touchStartX = 0;
+            let touchEndX = 0;
+
+            document.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+            });
+
+            document.addEventListener('touchend', (e) => {
+                if (tetrisOverlay.classList.contains('active')) return;
+                touchEndX = e.changedTouches[0].screenX;
+                const diff = touchStartX - touchEndX;
+                if (Math.abs(diff) > 50) {
+                    if (diff > 0) goToSlide(currentSlide + 1);
+                    else goToSlide(currentSlide - 1);
+                }
+            });
+
+            // --- Автопрокрутка ---
+            let autoSlide = setInterval(() => {
+                if (!tetrisOverlay.classList.contains('active')) {
+                    goToSlide((currentSlide + 1) % totalSlides);
+                }
+            }, 8000);
+
+            document.addEventListener('click', () => {
+                clearInterval(autoSlide);
+                autoSlide = setInterval(() => {
+                    if (!tetrisOverlay.classList.contains('active')) {
+                        goToSlide((currentSlide + 1) % totalSlides);
+                    }
+                }, 8000);
+            });
+
+            // --- Виджеты ---
+            document.querySelectorAll('.float-widget').forEach((el, i) => {
+                el.style.animationDuration = (5 + i * 1.2) + 's';
+            });
+
+            // --- Тетрис: управление ---
+            document.getElementById('tetrisClose').addEventListener('click', function() {
+                tetrisOverlay.classList.remove('active');
+                Tetris.stop();
+            });
+
+            document.addEventListener('keydown', function(e) {
+                if (!tetrisOverlay.classList.contains('active')) return;
+                e.preventDefault();
+
+                switch(e.key) {
+                    case 'ArrowLeft':  case 'a': case 'A': Tetris.move(-1); break;
+                    case 'ArrowRight': case 'd': case 'D': Tetris.move(1); break;
+                    case 'ArrowDown':  case 's': case 'S': Tetris.drop(); break;
+                    case 'ArrowUp':    case 'w': case 'W': Tetris.rotate(); break;
+                    case ' ': Tetris.hardDrop(); break;
+                    case 'Escape': document.getElementById('tetrisClose').click(); break;
+                }
+            });
+
+            // --- Инициализация ---
+            setLanguage('ru');
+        })();
+    </script>
+</body>
+</html>
